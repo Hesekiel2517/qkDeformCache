@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qkDeformCache 1.1 — Deformer cache for Modo</title>
+<style>
+  :root {
+    --bg: #1d1e20;
+    --panel: #26272a;
+    --panel-2: #2e2f33;
+    --line: #3a3b40;
+    --text: #d9dadc;
+    --muted: #9a9ca3;
+    --head: #f2f2f3;
+    --accent: #f39a1e;      /* Modo orange, also the plug-in's progress bar */
+    --accent-soft: rgba(243, 154, 30, 0.12);
+    --blue: #4aa3ff;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, kbd { font-family: var(--mono); font-size: 0.88em; }
+  code { background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: #f0f0f0; }
+  pre { background: #151617; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; }
+
+  .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; }
+  nav.toc {
+    position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+    padding: 36px 20px 40px 28px; border-right: 1px solid var(--line);
+  }
+  nav.toc .brand { font-weight: 700; color: var(--head); font-size: 17px; letter-spacing: -0.01em; }
+  nav.toc .brand span { color: var(--accent); }
+  nav.toc .ver { color: var(--muted); font-size: 13px; margin: 2px 0 24px; }
+  nav.toc a { display: block; color: var(--muted); font-size: 14px; padding: 5px 0 5px 12px; border-left: 2px solid transparent; }
+  nav.toc a:hover { color: var(--head); border-left-color: var(--line); text-decoration: none; }
+  nav.toc .grp { color: var(--head); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; margin: 18px 0 6px; }
+
+  main { padding: 0 48px 80px; min-width: 0; }
+  section { padding-top: 26px; }
+  h1, h2, h3 { color: var(--head); letter-spacing: -0.015em; line-height: 1.25; }
+  h2 { font-size: 26px; margin: 34px 0 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+  h3 { font-size: 18px; margin: 26px 0 8px; }
+  p, li { max-width: 72ch; }
+  .muted { color: var(--muted); }
+
+  .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 36px; align-items: center; padding: 48px 0 20px; }
+  .hero h1 { font-size: 46px; margin: 0 0 6px; }
+  .hero h1 span { color: var(--accent); }
+  .hero .tag { font-size: 20px; color: var(--head); margin: 0 0 18px; }
+  .hero img { width: 100%; border-radius: 12px; border: 1px solid var(--line); display: block; }
+  .stats { display: grid; grid-template-columns: auto auto auto; justify-content: start; gap: 10px; margin: 22px 0 10px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 20px; color: var(--head); line-height: 1.15; white-space: nowrap; }
+  .stat b em { font-style: normal; color: var(--accent); }
+  .stat small { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; margin-top: 4px; max-width: 150px; }
+  .note { font-size: 13px; color: var(--muted); }
+
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 16px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0; font-size: 14.5px; color: var(--text); }
+  .card .pill { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 2px 8px; margin-bottom: 8px; }
+
+  ol.steps { counter-reset: s; list-style: none; padding: 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 2px 0 12px 44px; }
+  ol.steps > li::before {
+    content: counter(s); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--accent-soft); color: var(--accent); font-weight: 700; display: grid; place-items: center; font-size: 14px;
+  }
+
+  figure { margin: 18px 0; }
+  figure img { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; }
+  figcaption { color: var(--muted); font-size: 13.5px; margin-top: 8px; }
+  .side { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: start; }
+  .side > img { width: 220px; }
+  .side figure img { width: auto; max-width: 100%; }
+
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; font-size: 14.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  th { color: var(--head); font-weight: 600; background: var(--panel); }
+  td code { white-space: nowrap; }
+  table.cmds td:first-child { width: 46%; }
+  table.cmds td code { white-space: normal; word-break: break-word; }
+  .tbl { overflow-x: auto; }
+
+  .callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+  .callout.info { border-left-color: var(--blue); background: rgba(74, 163, 255, 0.09); }
+  .callout p { margin: 0; }
+
+  footer { margin-top: 60px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.toc { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 20px; }
+    nav.toc a, nav.toc .grp { display: none; }
+    nav.toc .ver { margin-bottom: 0; }
+    .stats { grid-template-columns: 1fr; }
+    main { padding: 0 20px 60px; }
+    .hero, .cards, .side { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 36px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="toc">
+  <div class="brand">qk<span>Deform</span>Cache</div>
+  <div class="ver">Version 1.1.0 · Modo 17.1</div>
+  <div class="grp">Start</div>
+  <a href="#install">Installation</a>
+  <a href="#quickstart">Quick start</a>
+  <a href="#where">Where to find it</a>
+  <div class="grp">Using it</div>
+  <a href="#modes">Playback modes</a>
+  <a href="#build">Building caches</a>
+  <a href="#topology">Changing topology</a>
+  <a href="#analyze">Scene analysis</a>
+  <a href="#onoff">Switching on and off</a>
+  <a href="#changes">After scene changes</a>
+  <a href="#memory">Memory and cache files</a>
+  <a href="#render">Rendering</a>
+  <a href="#instances">Instances and replicators</a>
+  <div class="grp">Reference</div>
+  <a href="#commands">Commands</a>
+  <a href="#channels">Cache item settings</a>
+  <a href="#limits">Limitations</a>
+  <a href="#trouble">Troubleshooting</a>
+  <a href="#source">Building from source</a>
+  <a href="#license">License</a>
+</nav>
+
+<main>
+
+<header class="hero">
+  <div>
+    <h1>qk<span>Deform</span>Cache</h1>
+    <p class="tag">A deformer cache for Modo: heavy rigs scrub and play in real time again.</p>
+    <p>qkDeformCache records a deformed or animated mesh once and plays it back from memory.
+       It takes over the job of the deformer cache Modo no longer has, and adds a few things on top:
+       background building, a viewport progress bar, and an analysis that finds the meshes that slow your scene down.</p>
+    <div class="stats">
+      <div class="stat"><b>8 → <em>126</em> fps</b><small>200k-point mesh, bend + twist</small></div>
+      <div class="stat"><b><em>exact</em></b><small>same positions as the live rig</small></div>
+      <div class="stat"><b><em>0</em> undo steps</b><small>from playback switching</small></div>
+    </div>
+    <p class="note">Measured in Modo 17.1 on an Apple silicon Mac, playback set to every frame.</p>
+  </div>
+  <img src="img/helix.png" alt="A 200,000-point mesh twisted into a helix by a bend and a twist deformer, playing from cache in the Modo viewport">
+</header>
+
+<!-- ===================================================================== -->
+<section id="install">
+<h2>Installation</h2>
+<p><b>Requirements:</b> Modo 17.1 on macOS 11 or later (Apple silicon or Intel; the binary is universal).
+   Windows and Linux are not built yet; see <a href="#source">Building from source</a>.</p>
+
+<h3>With the installer package (.lpk)</h3>
+<ol class="steps">
+  <li>Drag <code>qkDeformCache.lpk</code> onto Modo's viewport.</li>
+  <li>Confirm the installation and restart Modo when asked.</li>
+</ol>
+
+<h3>By hand</h3>
+<ol class="steps">
+  <li>Copy the <code>qkDeformCache</code> folder (the one that contains <code>index.cfg</code>) into
+      <code>~/Library/Application Support/Luxology/Kits/</code>.</li>
+  <li>Restart Modo.</li>
+</ol>
+<p>To uninstall, quit Modo and delete the <code>qkDeformCache</code> folder from the Kits folder.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section id="quickstart">
+<h2>Quick start</h2>
+<ol class="steps">
+  <li>Click <b>Deform Cache</b> in the timeline bar and choose <b>Analyze Scene</b>.
+      A report lists the meshes that slow playback down and how much a cache would gain.</li>
+  <li>Choose <b>Cache Suggested Meshes</b>. The caches are added and built in the background (orange bar at the
+      bottom of the viewport); they switch on when the build is done.
+      Prefer to pick meshes yourself? Select them and choose <b>Cache Selection</b>.</li>
+  <li>Press Play. Toggle a cache with its eye icon in the mesh's deformer list,
+      or all of them with <b>All Caches On/Off</b>.</li>
+  <li>After changing the rig or the animation, choose <b>Rebuild All in Background</b>.</li>
+</ol>
+<figure>
+  <img src="img/progress.png" alt="Viewport with an orange progress bar along the bottom edge while a cache builds in the background">
+  <figcaption>A background build: the orange bar along the bottom of the viewport shows the progress. You can keep working meanwhile.</figcaption>
+</figure>
+</section>
+
+<!-- ===================================================================== -->
+<section id="where">
+<h2>Where to find it</h2>
+<div class="side">
+  <img src="img/menu.png" alt="The Deform Cache menu with sections Whole Scene and Selected Meshes">
+  <div>
+    <p><b>Timeline bar.</b> The <b>Deform Cache</b> button sits right after the playback settings (gear),
+       where Modo's old cache button used to be. It opens the menu shown here.</p>
+    <figure><img src="img/timeline.png" alt="Timeline bar with the Deform Cache button next to the playback settings"></figure>
+    <p><b>Modes bar.</b> The same menu is available as a popover in the top bar, next to the other kits.</p>
+    <p><b>Mesh properties.</b> Every mesh gets a small <i>Deform Cache</i> block at the bottom of its properties:
+       analyze, cache suggested, add, build, on/off for the selection.</p>
+    <p><b>Cache item.</b> Each cache is an item in the mesh's deformer list (named <i>&lt;Mesh&gt; Cache</i>).
+       Select it to see its settings (<a href="#channels">Cache item settings</a>).</p>
+    <p>The menu has two halves: <b>Whole Scene</b> acts on every cache in the scene, <b>Selected Meshes</b> only on
+       the selection. <i>Cancel Background Build</i> stops a running build, <i>Info</i> writes the state of all caches
+       to the Event Log.</p>
+  </div>
+</div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="modes">
+<h2>Playback modes</h2>
+<p>Each cache has a <b>Playback Mode</b>. All three deliver exactly the cached positions, so the result is the same
+   for the scene and for rendering. They differ in who draws the mesh in the viewport.</p>
+<div class="cards">
+  <div class="card"><span class="pill">default</span><h3>Auto (fast while playing)</h3>
+    <p>Timeline stopped: Modo draws the mesh as always, with selection, wireframe, materials and every viewport style.
+       Playing or scrubbing: the plug-in draws it, so Modo does not have to rebuild the mesh's display every frame.</p></div>
+  <div class="card"><span class="pill">fastest</span><h3>Fast Viewport</h3>
+    <p>The plug-in always draws the mesh. No switching at all, also no short pause after stopping.
+       The plug-in's drawing is plain grey shading without selection highlight or wireframe.</p></div>
+  <div class="card"><span class="pill">exact look</span><h3>Deformer</h3>
+    <p>Modo always draws the mesh; the cache only replaces the rig. You save the rig's evaluation time,
+       but Modo still rebuilds the display each frame, so it is the slowest of the three.</p></div>
+</div>
+<h3>How Auto mode switches</h3>
+<ul>
+  <li>The switch happens when playback starts, before the first new frame is drawn.</li>
+  <li>While you scrub, the cache plays as long as the mouse button is held, even when you rest on one frame.
+      Releasing the button hands the mesh back to Modo.</li>
+  <li>After stopping, Modo rebuilds its own display of the mesh once. On very large meshes that is a short, visible moment;
+      Fast Viewport avoids it.</li>
+  <li>Switching creates no undo steps. It does mark the scene as modified, because the viewport visibility of the
+      mesh changes while playing.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section id="build">
+<h2>Building caches</h2>
+<p>A build evaluates the mesh at every frame of the range exactly as Modo would (mesh operations and all deformers)
+   and stores the positions in memory.</p>
+<h3>Foreground or background</h3>
+<ul>
+  <li><b>Build Cache</b> runs at full speed with a progress dialog. Use it for heavy rigs when you want the cache quickly.</li>
+  <li><b>Build in Background</b> (and every menu entry that says so) records one frame at a time and gives Modo a
+      pause in between, so the viewport stays usable and the progress bar moves. It pauses while you play or scrub
+      and starts over if you edit the scene meanwhile. On a heavy rig every step still takes as long as one
+      evaluation of the rig, so Modo reacts in steps rather than smoothly.</li>
+</ul>
+<h3>Whole rigs</h3>
+<p>Several caches are built in one pass over time: at each frame every mesh is recorded, so a rig shared by many
+   meshes is evaluated once per frame, not once per mesh. You do not need to prepare meshes one by one:
+   select them all and use <b>Cache Selection</b>, or let <b>Cache Suggested Meshes</b> pick them.</p>
+<h3>Range and samples</h3>
+<p>By default the cache covers the scene range. Turn off <i>Use Scene Range</i> to set your own start and end frame.
+   <i>Samples per Frame</i> (1–16) records sub-frames, for motion blur or retimed playback; positions between samples
+   are interpolated.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section id="topology">
+<h2>Changing topology</h2>
+<p>Some meshes change their point or polygon count over time: procedural mesh operations with animated resolution,
+   arrays with an animated count, booleans, generated or simulated geometry. qkDeformCache records them too, with the
+   polygons of every frame, and plays them back in <b>Auto</b> and <b>Fast Viewport</b> mode.</p>
+<ul>
+  <li><b>The plug-in draws them</b> from each frame's own polygons; the live mesh is hidden while it does.</li>
+  <li><b>The rig stays live.</b> A Modo deformer cannot change the point count, so for these meshes the cache only
+      takes over the viewport. Nothing is switched off, and a render evaluates the live rig and is exact as always.</li>
+  <li><b>Deformer mode is not available</b> for them; switching such a cache on in Deformer mode asks for Auto or Fast Viewport.</li>
+  <li>Sub-frame samples are blended only between frames of the same topology; across a change the nearer frame is shown.</li>
+</ul>
+<p>Example: a procedural sphere whose resolution grows from 24 × 12 to 600 × 300 segments (up to 180,000 points) plays
+   at 2–4.5 fps live and at 87–131 fps from cache.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section id="analyze">
+<h2>Scene analysis</h2>
+<p><b>Analyze Scene</b> measures every visible mesh: how long Modo needs to evaluate it per frame and roughly how long
+   its display takes to rebuild. <b>Analyze Selection</b> does the same for the selected meshes and everything below
+   selected items. The report sorts the meshes by cost and gives each a verdict:</p>
+<div class="tbl"><table>
+  <tr><th>Verdict</th><th>Meaning</th></tr>
+  <tr><td><b>CACHE: 120 ms → ~7 ms</b></td><td>Worth caching; the estimated time per frame now and from cache.
+      Meshes whose topology changes get the note <i>(changing topology: Auto / Fast Viewport)</i>, see <a href="#topology">Changing topology</a>.</td></tr>
+  <tr><td>cheap, not worth it</td><td>Costs less than 10 ms per frame.</td></tr>
+  <tr><td>static, Modo keeps it</td><td>Does not deform; Modo does not re-evaluate it anyway.</td></tr>
+  <tr><td>hidden, not drawn</td><td>Hidden meshes cost nothing in the viewport.</td></tr>
+  <tr><td>already cached</td><td>Has a cache that is switched on.</td></tr>
+</table></div>
+<p><b>Cache Suggested Meshes</b> runs the analysis, adds caches to the meshes worth it, builds them and switches them on.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section id="onoff">
+<h2>Switching on and off</h2>
+<p>The eye icon of the cache in the mesh's deformer list switches playback from cache on and off
+   (also <b>Play from Cache On/Off</b> and the On/Off entries in the menu).</p>
+<ul>
+  <li><b>On:</b> the mesh's other deformers are switched off, so Modo does not evaluate the rig, and the cache supplies the positions.
+      Their previous state is remembered in the cache item.</li>
+  <li><b>Off:</b> the deformers are switched back on exactly as they were, and the rig plays live again.</li>
+  <li>A deformer that drives several meshes (a shared influence) is only switched off when <i>all</i> of its meshes play from cache.
+      Meshes without a cache keep moving live.</li>
+  <li>Undo works across switching; if an undo leaves a deformer in the wrong state, the plug-in puts it back.</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section id="changes">
+<h2>After scene changes</h2>
+<p>When you edit something that can change the mesh (the rig, its animation, deformer links, the mesh itself),
+   the caches are marked as outdated and switch back to the live rig, so you never look at a stale result.
+   The Event Log says which edit caused it. Rebuild to play from cache again; a cache that is outdated cannot be switched on.</p>
+<p>Edits that only change the look or the render setup (colours, visibility, materials and the shader tree, cameras, lights,
+   render settings and outputs) leave the caches alone.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section id="memory">
+<h2>Memory and cache files</h2>
+<p>Caches live in RAM. A cache takes about <code>points × 12 bytes × frames</code>: 200,000 points over 121 frames are about 280&nbsp;MB.
+   All caches together may use up to 4&nbsp;GB by default; change the limit with <code>qkdc.memory limit:8000</code> (MB).
+   When the limit is reached, a build stops and the cache is partial.</p>
+<p>RAM caches are not saved with the scene. To keep one, set a <b>Cache File</b> on the cache item and click
+   <b>Save to File</b>, or turn on <b>Save After Build</b>. A scene that refers to a cache file loads it when it opens.
+   Without a file, caches are switched off when the scene is opened and need a rebuild.</p>
+<div class="callout info"><p>Cache files are large (the same size as in RAM). Keep them out of synced folders such as Dropbox or iCloud Drive.
+   If you rebuild a cache without saving, the plug-in stops using its old file, so an outdated file is never loaded by accident.</p></div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="render">
+<h2>Rendering</h2>
+<p>The cache is a regular Modo deformer and delivers exactly the positions of the live rig, so a renderer that reads
+   Modo's deformed mesh renders the cached result.</p>
+<p>To draw the mesh itself, the plug-in hides it in the viewport while it is drawing (Fast Viewport all the time,
+   Auto only while playing). <i>Render</i> stays on, and the mesh's <i>Visible</i> setting is restored when the cache is switched off.
+   Check once that your renderer follows Modo's <i>Render</i> setting for viewport-hidden meshes; if in doubt,
+   render with the timeline stopped in Auto mode, or use the Deformer mode.</p>
+<p>Meshes with <a href="#topology">changing topology</a> always render from the live rig, which the cache leaves untouched.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section id="instances">
+<h2>Instances and replicators</h2>
+<p><b>Mesh instances</b> of a cached mesh play from the cache too. In Fast Viewport and Auto mode the plug-in draws
+   them along with the mesh, each at its own position.</p>
+<p><b>Replicators</b> use the cached geometry, but Modo still draws the copies. Playback gets faster because the
+   rig is skipped, though not as much as for plain meshes.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section id="commands">
+<h2>Commands</h2>
+<p>For scripts and custom buttons. <code>item:*</code> means every cache in the scene, <code>item:sel</code> only the caches of the
+   selection. Without <code>item</code>, a command uses the selected cache items and the caches on selected meshes;
+   <code>build</code>, <code>activate</code>, <code>clear</code> and <code>info</code> then fall back to every cache in the scene.</p>
+<div class="tbl"><table class="cmds">
+  <tr><th>Command</th><th>What it does</th></tr>
+  <tr><td><code>qkdc.add</code></td><td>Adds a cache to each selected mesh.</td></tr>
+  <tr><td><code>qkdc.build [item] [background:1] [activate:1] [add:1]</code></td><td>Records the caches. <code>background</code>: while idle, with progress bar. <code>activate</code>: switch on when done. <code>add</code>: give selected meshes without a cache one first.</td></tr>
+  <tr><td><code>qkdc.cancel</code></td><td>Stops a background build.</td></tr>
+  <tr><td><code>qkdc.activate [state:0|1] [item] [force:1]</code></td><td>Play from cache on/off. Without <code>state</code> it toggles: all off if any is on, otherwise all on. <code>force</code> switches on an outdated cache anyway.</td></tr>
+  <tr><td><code>qkdc.clear [item]</code></td><td>Frees the memory and plays the rig live again.</td></tr>
+  <tr><td><code>qkdc.save [path] [item]</code></td><td>Writes the cache to a <code>.qkdc</code> file (default: the Cache File setting).</td></tr>
+  <tr><td><code>qkdc.load [path] [item]</code></td><td>Reads a <code>.qkdc</code> file.</td></tr>
+  <tr><td><code>qkdc.analyze [scope:auto|scene|selection] [select:1] [dialog:0]</code></td><td>Measures which meshes slow playback down. <code>select</code> selects the suggested meshes.</td></tr>
+  <tr><td><code>qkdc.cacheSuggested [scope] [background:1] [activate:0] [dialog:0]</code></td><td>Analyzes, adds caches to the meshes worth it, builds and switches them on.</td></tr>
+  <tr><td><code>qkdc.memory [limit:&lt;MB&gt;]</code></td><td>Shows or sets the RAM limit for all caches.</td></tr>
+  <tr><td><code>qkdc.info</code></td><td>Writes the state of every cache to the Event Log.</td></tr>
+</table></div>
+<p class="muted">Internal commands used by the plug-in itself: <code>qkdc.reconcile</code>, <code>qkdc.bgFinish</code>, <code>qkdc.autoSwitch</code>.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section id="channels">
+<h2>Cache item settings</h2>
+<div class="tbl"><table>
+  <tr><th>Setting</th><th>Default</th><th>Meaning</th></tr>
+  <tr><td>Play from Cache</td><td>off</td><td>The eye icon: play back from cache.</td></tr>
+  <tr><td>Playback Mode</td><td>Auto</td><td>Auto, Fast Viewport or Deformer (<a href="#modes">Playback modes</a>).</td></tr>
+  <tr><td>Use Scene Range</td><td>on</td><td>Record the scene's frame range.</td></tr>
+  <tr><td>Start Frame / End Frame</td><td>0 / 120</td><td>Own range when Use Scene Range is off.</td></tr>
+  <tr><td>Samples per Frame</td><td>1</td><td>Sub-frame samples (1–16), interpolated on playback.</td></tr>
+  <tr><td>Hold First/Last Frame</td><td>on</td><td>Outside the cached range, show the first or last cached frame. Off: the mesh shows its rest shape there while the cache is on.</td></tr>
+  <tr><td>Strict Topology Check</td><td>off</td><td>Compare the full point/polygon connectivity at every frame instead of a sampled fingerprint (slower build).</td></tr>
+  <tr><td>Cache File</td><td>—</td><td>Optional <code>.qkdc</code> file, loaded with the scene.</td></tr>
+  <tr><td>Save After Build</td><td>off</td><td>Write the Cache File after every build.</td></tr>
+  <tr><td>Bypassed Deformers</td><td>—</td><td>Kept by the plug-in: which deformers it switched off and how to restore them. Do not edit.</td></tr>
+</table></div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="limits">
+<h2>Limitations</h2>
+<ul>
+  <li><b>Changing topology plays in the viewport only</b> (Auto / Fast Viewport); renders evaluate the live rig.</li>
+  <li>Where Modo displays a mesh subdivided, the plug-in's own drawing shows the base polygons.</li>
+  <li><b>macOS only</b> as a ready binary. The code is portable, but Windows and Linux builds are untested.</li>
+  <li>The plug-in's own viewport drawing is plain grey shading with a headlight: no textures, selection highlight or wireframe overlay. Auto mode shows Modo's drawing whenever the timeline stands still.</li>
+  <li>Built and tested with Modo 17.1 (SDK build 251515).</li>
+</ul>
+</section>
+
+<!-- ===================================================================== -->
+<section id="trouble">
+<h2>Troubleshooting</h2>
+<div class="tbl"><table>
+  <tr><th>Symptom</th><th>What to do</th></tr>
+  <tr><td>No Deform Cache button after installing</td><td>Check that the folder in <code>Kits</code> is named <code>qkDeformCache</code> and directly contains <code>index.cfg</code> and <code>extra/macos/qkDeformCache.lx</code>. Restart Modo.</td></tr>
+  <tr><td>A cache switched itself off</td><td>The scene was edited and the cache is outdated. The Event Log names the edit; rebuild.</td></tr>
+  <tr><td>"mesh has N points, cache has M"</td><td>The mesh changed (e.g. subdivision level) since the cache was built. Rebuild it.</td></tr>
+  <tr><td>"the topology changes over time; set Playback Mode to Auto or Fast Viewport"</td><td>See <a href="#topology">Changing topology</a>: these meshes cannot play in Deformer mode.</td></tr>
+  <tr><td>"drawing the base polygons in the viewport"</td><td>Modo's display data could not be matched to the mesh points (e.g. subdivision display), so the plug-in draws the cached polygons. Use Deformer mode to see Modo's display while playing.</td></tr>
+  <tr><td>Anything else</td><td>Open the Event Log (<i>System &gt; Event Log</i>), filter for <code>qkDeformCache</code>, and run <b>Info (Event Log)</b>.</td></tr>
+</table></div>
+</section>
+
+<!-- ===================================================================== -->
+<section id="source">
+<h2>Building from source</h2>
+<p>The source is in the <code>source</code> folder. You need CMake, a C++17 compiler and the Modo SDK
+   (LXSDK, build 251515) from The Foundry; the SDK is not part of this package.</p>
+<pre><code># macOS, universal binary, installed into extra/macos/
+LXSDK_PATH=/path/to/LXSDK-251515 ./build_mac.sh
+
+# any platform
+cmake -S source -B build -DLXSDK_PATH=/path/to/LXSDK-251515
+cmake --build build --config Release -j
+cmake --install build --config Release   # -> extra/&lt;platform&gt;/qkDeformCache.lx</code></pre>
+<p>On Windows the binary goes to <code>extra/win64</code>, on Linux to <code>extra/linux64</code>. Modo does not scan sub-folders
+   by itself, so add the matching <code>&lt;list type="AutoScan"&gt;extra/win64&lt;/list&gt;</code> line to <code>index.cfg</code>.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section id="license">
+<h2>License</h2>
+<p>qkDeformCache is released under the <b>MIT License</b>. Copyright © 2026 Leonard Billeke.</p>
+<pre><code>Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</code></pre>
+<p class="muted">The plug-in binary contains source files from the Modo SDK by The Foundry, used under the Modo SDK license.
+   Modo is a trademark of The Foundry Visionmongers Ltd. qkDeformCache is not affiliated with The Foundry.</p>
+</section>
+
+<footer>qkDeformCache 1.1.0 · © 2026 Leonard Billeke · MIT License</footer>
+
+</main>
+</div>
+</body>
+</html>
